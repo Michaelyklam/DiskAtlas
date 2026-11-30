@@ -44,7 +44,7 @@ struct HiddenSpaceSheet: View {
                 .padding(18)
             }
         }
-        .frame(width: 560, height: 540)
+        .frame(width: 560, height: 650)
         .background(Color(red: 0.13, green: 0.138, blue: 0.155))
         .preferredColorScheme(.dark)
     }

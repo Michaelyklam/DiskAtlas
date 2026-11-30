@@ -8,20 +8,40 @@
   A fast, native macOS SwiftUI sunburst disk-usage visualizer and CLI scanner.
 </p>
 
+<p align="center">
+  <img src="assets/screenshot-map.png" width="880" alt="DiskAtlas sunburst disk map and synced inspector panel" />
+</p>
+
 ---
 
 ## Features
 
-- **Native macOS SwiftUI interface**: Hardware-accelerated Retina `Canvas` sunburst map paired with a bidirectionally synced inspector list, interactive breadcrumbs, and Back/Forward/Up navigation (`⌘[`, `⌘]`, `⌘↑`).
+- **Native macOS SwiftUI interface**: Hardware-accelerated Retina `Canvas` sunburst map paired with a bidirectionally synced inspector list, unified macOS toolbar, interactive breadcrumbs, and Back/Forward/Up navigation (`⌘[`, `⌘]`, `⌘↑`).
 - **Blazing-fast parallel scanner**: Uses batched `getattrlistbulk` syscalls across worker threads instead of per-file `stat` calls, scanning hundreds of thousands of files in seconds.
 - **Cloud-safe by design**: Sets `IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES` off on every worker thread so scanning iCloud Drive, Dropbox, or OneDrive folders never triggers downloads, while clearly marking cloud-only items.
 - **Accurate APFS & filesystem accounting**:
   - Deduplicates hard links by inode so shared files are counted once.
   - Stops cleanly at mount boundaries and handles macOS firm-linked `/System/Volumes/Data` paths without double-counting.
-  - Collapses `.app` bundles and macOS packages into single entries (with optional map expansion).
+  - Collapses `.app` bundles and macOS packages into single entries via `UniformTypeIdentifiers` (with optional map expansion).
   - Inspects **free vs. free + purgeable**, sibling **APFS container volumes** (`VM`, `Preboot`, `Recovery`, `Update`, `System`), **Time Machine local snapshots** (with copyable `tmutil` delete commands), and restricted folders.
-- **Instant memory-mapped cache & live updates**: Stores scans in a compact columnar binary cache (`~/.cache/diskatlas/`) with quick mtime-based rescans and single-folder subtree splice updates.
+- **Instant memory-mapped cache & live updates**: Stores scans in a compact binary snapshot cache (`~/.cache/diskatlas/`) with quick mtime-based rescans and single-folder subtree splice updates.
 - **Companion CLI (`diskatlas`)**: Shares the exact same cache for terminal workflows and coding agents (`scan`, `top`, `summary`, `view`, `children`, `volumes`, `sizes`).
+
+## Screenshots
+
+### Disks & Volumes Overview
+Monitor internal and external drives with continuous semantic usage gauges, quick-rescan cached volumes, eject removable drives, or drag and drop any folder directly onto the window.
+
+<p align="center">
+  <img src="assets/screenshot-disks.png" width="880" alt="DiskAtlas disks and volumes overview" />
+</p>
+
+### Storage & Hidden Space Breakdown
+Inspect sibling APFS volumes in the same container, list local Time Machine snapshots with one-click copyable `tmutil` cleanup commands, and check restricted-folder / Full Disk Access status.
+
+<p align="center">
+  <img src="assets/screenshot-hidden.png" width="520" alt="DiskAtlas storage and hidden space breakdown sheet" />
+</p>
 
 ## Requirements
 
@@ -74,7 +94,7 @@ sudo env HOME="$HOME" diskatlas scan / && sudo chown -R "$USER" ~/.cache/diskatl
 
 ```
 Sources/
-├── DiskAtlasCore/      # Parallel getattrlistbulk scanner, mmap cache, APFS/volume inspector, sunburst layout
+├── DiskAtlasCore/      # Parallel getattrlistbulk scanner, mmap snapshot cache, APFS/volume inspector, sunburst layout
 ├── DiskAtlasApp/       # Native macOS SwiftUI interface
 ├── DiskAtlasCLI/       # Companion CLI sharing DiskAtlasCore and ~/.cache/diskatlas/
 └── DiskAtlasSelfTest/  # Self-contained test runner for scanner, cache, splice rescan, and hit-testing
