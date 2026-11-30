@@ -71,26 +71,6 @@ struct VolumesHomeView: View {
             }
 
             Spacer()
-
-            HStack(spacing: 10) {
-                Button {
-                    model.refreshVolumes()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .medium))
-                        .frame(width: 30, height: 28)
-                }
-                .buttonStyle(.bordered)
-                .help("Refresh Disks")
-
-                Button {
-                    model.chooseFolderToScan()
-                } label: {
-                    Label("Scan Folder…", systemImage: "folder.badge.plus")
-                        .font(.system(size: 12.5, weight: .medium))
-                }
-                .buttonStyle(.borderedProminent)
-            }
         }
     }
 

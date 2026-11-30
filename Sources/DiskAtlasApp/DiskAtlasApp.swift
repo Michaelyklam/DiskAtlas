@@ -29,7 +29,8 @@ struct DiskAtlasApp: App {
                 }
         }
         .defaultSize(width: 1080, height: 700)
-        .windowStyle(.titleBar)
+        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Scan Folder…") {
