@@ -43,12 +43,30 @@ Inspect sibling APFS volumes in the same container, list local Time Machine snap
   <img src="assets/screenshot-hidden.png" width="520" alt="DiskAtlas storage and hidden space breakdown sheet" />
 </p>
 
+## Download
+
+Download the latest universal macOS build (**Apple Silicon & Intel**, macOS 14+) from [**GitHub Releases**](https://github.com/Michaelyklam/DiskAtlas/releases/latest):
+
+1. Open `DiskAtlas-x.y.z-macOS.dmg` and drag **DiskAtlas.app** into **Applications**.
+2. Because this open-source release is ad-hoc signed (not Apple notarized), if macOS Gatekeeper warns on first launch, either **Right-click → Open** or clear the quarantine attribute once:
+
+```bash
+xattr -cr /Applications/DiskAtlas.app
+```
+
+To also install the companion `diskatlas` CLI from the app bundle:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf /Applications/DiskAtlas.app/Contents/MacOS/diskatlas-cli ~/.local/bin/diskatlas
+```
+
 ## Requirements
 
 - macOS 14 (Sonoma) or later
-- Swift 5.10+ (Xcode or Apple Command Line Tools)
+- Swift 5.10+ (Xcode or Apple Command Line Tools, only needed when building from source)
 
-## Build & Run
+## Build from Source
 
 ```bash
 # Clone the repository
