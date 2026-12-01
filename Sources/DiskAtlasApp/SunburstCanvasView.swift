@@ -81,7 +81,8 @@ struct SunburstCanvasView: View {
                     innerR: seg.innerRadius * scale,
                     outerR: seg.outerRadius * scale,
                     startAngle: seg.startAngle,
-                    endAngle: seg.endAngle
+                    endAngle: seg.endAngle,
+                    rounded: layout.exposedCorners[seg.id] ?? []
                 )
 
                 let isExactHover = (seg.id == hoveredID)
@@ -120,7 +121,8 @@ struct SunburstCanvasView: View {
                     innerR: hs.innerRadius * scale,
                     outerR: hs.outerRadius * scale,
                     startAngle: hs.startAngle,
-                    endAngle: hs.endAngle
+                    endAngle: hs.endAngle,
+                    rounded: layout.exposedCorners[hs.id] ?? []
                 )
                 context.fill(path, with: .color(.white.opacity(0.14)))
                 context.stroke(path, with: .color(.white.opacity(0.92)), lineWidth: max(1.2, 2.0 - CGFloat(hs.depth - 1) * 0.1))
@@ -147,7 +149,8 @@ struct SunburstCanvasView: View {
         innerR: Double,
         outerR: Double,
         startAngle: Double,
-        endAngle: Double
+        endAngle: Double,
+        rounded: SunburstLayout.OuterCorners = []
     ) -> Path {
         let sweep = endAngle - startAngle
         var p = Path()
@@ -159,12 +162,47 @@ struct SunburstCanvasView: View {
             p.addArc(center: center, radius: innerR, startAngle: .radians(endAngle), endAngle: .radians(mid), clockwise: true)
             p.addArc(center: center, radius: innerR, startAngle: .radians(mid), endAngle: .radians(startAngle), clockwise: true)
             p.closeSubpath()
-        } else {
-            p.addArc(center: center, radius: outerR, startAngle: .radians(startAngle), endAngle: .radians(endAngle), clockwise: false)
-            p.addArc(center: center, radius: innerR, startAngle: .radians(endAngle), endAngle: .radians(startAngle), clockwise: true)
-            p.closeSubpath()
+            return p
         }
+
+        let r = rounded.isEmpty ? 0 : cornerRadius(innerR: innerR, outerR: outerR, sweep: sweep)
+        let roundStart = rounded.contains(.start) && r >= 0.5
+        let roundEnd = rounded.contains(.end) && r >= 0.5
+
+        func polar(_ radius: Double, _ angle: Double) -> CGPoint {
+            CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+        }
+        let halfPi = Double.pi / 2
+        // A fillet touching the outer arc has its center at radius outerR - r,
+        // offset by dO from the radial edge it also touches.
+        let oc = outerR - r
+        let dO = r > 0 ? asin(min(1, r / oc)) : 0
+
+        p.move(to: polar(innerR, startAngle))
+        if roundStart {
+            p.addArc(center: polar(oc, startAngle + dO), radius: r,
+                     startAngle: .radians(startAngle - halfPi), endAngle: .radians(startAngle + dO), clockwise: false)
+        }
+        p.addArc(center: center, radius: outerR,
+                 startAngle: .radians(roundStart ? startAngle + dO : startAngle),
+                 endAngle: .radians(roundEnd ? endAngle - dO : endAngle),
+                 clockwise: false)
+        if roundEnd {
+            p.addArc(center: polar(oc, endAngle - dO), radius: r,
+                     startAngle: .radians(endAngle - dO), endAngle: .radians(endAngle + halfPi), clockwise: false)
+        }
+        p.addArc(center: center, radius: innerR, startAngle: .radians(endAngle), endAngle: .radians(startAngle), clockwise: true)
+        p.closeSubpath()
         return p
+    }
+
+    /// Fillet radius for an outer corner: scales with ring thickness, then shrinks on
+    /// thin slivers so a fillet never reaches the opposite radial edge.
+    private func cornerRadius(innerR: Double, outerR: Double, sweep: Double) -> Double {
+        let thickness = outerR - innerR
+        let halfSin = sin(sweep * 0.5)
+        // asin(r / (outerR - r)) <= sweep / 2
+        return max(0, min(6.0, thickness * 0.3, outerR * halfSin / (1 + halfSin)))
     }
 
     // MARK: - Center HUD

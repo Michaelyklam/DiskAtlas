@@ -98,6 +98,9 @@ public struct SunburstLayout: Sendable {
     public let segmentByID: [String: SunburstSegment]
     public let topLevelNodes: [ViewNode]
     public let topLevelColors: [String: AtlasColor]
+    /// Outer corners of each segment that sit on the sunburst's outer silhouette.
+    /// Segments with no entry have no exposed corners.
+    public let exposedCorners: [String: OuterCorners]
 
     private let segmentsByRing: [[SunburstSegment]]
 
@@ -120,6 +123,7 @@ public struct SunburstLayout: Sendable {
             self.segments = []
             self.segmentByID = [:]
             self.topLevelColors = [:]
+            self.exposedCorners = [:]
             self.segmentsByRing = Array(repeating: [], count: Self.maxRings)
             return
         }
@@ -274,6 +278,91 @@ public struct SunburstLayout: Sendable {
         self.segmentByID = byID
         self.topLevelColors = topColors
         self.segmentsByRing = ringBuckets
+        self.exposedCorners = Self.computeExposedCorners(rings: ringBuckets)
+    }
+
+    // MARK: - Silhouette Corners
+
+    public struct OuterCorners: OptionSet, Sendable, Hashable {
+        public let rawValue: UInt8
+        public init(rawValue: UInt8) { self.rawValue = rawValue }
+        /// Corner where the outer arc meets the start (counter-clockwise) radial edge.
+        public static let start = OuterCorners(rawValue: 1 << 0)
+        /// Corner where the outer arc meets the end (clockwise) radial edge.
+        public static let end = OuterCorners(rawValue: 1 << 1)
+    }
+
+    /// An outer corner is exposed when no segment in the same ring continues past that
+    /// radial edge and no segment in the next ring continues outward from just inside it.
+    /// Neighbors within a small arc-length tolerance count as touching so the hairline
+    /// gaps left by filtered-out tiny siblings don't read as edges.
+    private static func computeExposedCorners(rings: [[SunburstSegment]]) -> [String: OuterCorners] {
+        var result: [String: OuterCorners] = [:]
+        for (ringIdx, ring) in rings.enumerated() {
+            let next: [SunburstSegment] = ringIdx + 1 < rings.count ? rings[ringIdx + 1] : []
+            let tolerance = 2.0 / ringBounds[ringIdx].outer
+            for seg in ring {
+                let sweep = seg.endAngle - seg.startAngle
+                guard sweep < Double.pi * 2.0 - 0.0005 else { continue }
+                let inset = min(tolerance, sweep * 0.5)
+                var corners: OuterCorners = []
+                if !anySegment(in: ring, overlaps: seg.startAngle - tolerance, seg.startAngle, excluding: seg.id)
+                    && !anySegment(in: next, overlaps: seg.startAngle, seg.startAngle + inset, excluding: nil) {
+                    corners.insert(.start)
+                }
+                if !anySegment(in: ring, overlaps: seg.endAngle, seg.endAngle + tolerance, excluding: seg.id)
+                    && !anySegment(in: next, overlaps: seg.endAngle - inset, seg.endAngle, excluding: nil) {
+                    corners.insert(.end)
+                }
+                if !corners.isEmpty {
+                    result[seg.id] = corners
+                }
+            }
+        }
+        return result
+    }
+
+    /// Whether any segment of an angle-sorted ring overlaps the open interval (lo, hi),
+    /// treating angles as wrapping around the full circle.
+    private static func anySegment(
+        in ring: [SunburstSegment],
+        overlaps lo: Double,
+        _ hi: Double,
+        excluding excludedID: String?
+    ) -> Bool {
+        guard !ring.isEmpty, hi > lo else { return false }
+        let twoPi = Double.pi * 2.0
+        let base = startAngleBase
+        var a = lo
+        while a < base { a += twoPi }
+        while a >= base + twoPi { a -= twoPi }
+        let b = a + (hi - lo)
+        if b > base + twoPi {
+            return overlapsSorted(ring, a, base + twoPi, excludedID)
+                || overlapsSorted(ring, base, b - twoPi, excludedID)
+        }
+        return overlapsSorted(ring, a, b, excludedID)
+    }
+
+    private static func overlapsSorted(
+        _ ring: [SunburstSegment],
+        _ lo: Double,
+        _ hi: Double,
+        _ excludedID: String?
+    ) -> Bool {
+        // First segment whose end lies beyond `lo`.
+        var low = 0
+        var high = ring.count
+        while low < high {
+            let mid = (low + high) >> 1
+            if ring[mid].endAngle <= lo { low = mid + 1 } else { high = mid }
+        }
+        var i = low
+        while i < ring.count && ring[i].startAngle < hi {
+            if ring[i].id != excludedID { return true }
+            i += 1
+        }
+        return false
     }
 
     // MARK: - O(log N) Polar Hit Testing
