@@ -648,10 +648,12 @@ public final class DiskScanner: @unchecked Sendable {
         progress: ((ScanProgress) -> Void)?
     ) {
         guard let progress else { return }
-        let now = DispatchTime.now().uptimeNanoseconds
-
         statsLock.lock()
-        let shouldEmit = (now - lastProgressNanos) >= 100_000_000 // 100 ms
+        // Read the clock under the lock: if `now` were sampled before locking, another
+        // worker could store a later timestamp first and `now - lastProgressNanos` would
+        // underflow (UInt64) and trap.
+        let now = DispatchTime.now().uptimeNanoseconds
+        let shouldEmit = now >= lastProgressNanos && (now - lastProgressNanos) >= 100_000_000 // 100 ms
         guard shouldEmit else {
             statsLock.unlock()
             return
